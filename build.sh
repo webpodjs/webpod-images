@@ -19,7 +19,7 @@ set -eu
 cd "$(dirname "$0")"
 webpod=$(cd "${WEBPOD:-../webpod}" 2> /dev/null && pwd) || webpod=
 out=${OUT:-dist/images}
-names=${*:-$(for d in */; do [ -f "$d/source" ] && echo "${d%/}"; done)}
+names=${*:-$(for d in */; do if [ -f "$d/source" ]; then echo "${d%/}"; fi; done)}
 mkdir -p "$out"
 if [ -n "${WEBPOD_BUILD:-}" ]; then
   build=$WEBPOD_BUILD
