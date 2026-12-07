@@ -1,0 +1,90 @@
+name: Release
+# A tag vX.Y.Z (webpod's version) builds the images for webpodjs/webpod's release vX.Y.Z: webpod-build from webpod's
+# tag, the boot snapshots for that release's engine, wpm from its host-exec package (release.sh); runs webpod's quick
+# start against the two releases (scripts/release/smoke.sh) and makes a GitHub release. webpod's release must be out
+# first. workflow_dispatch builds and tests the same without a release; the assets are a workflow artifact.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "webpod version (X.Y.Z or X.Y.Z-rc.N): its release on webpodjs/webpod, its tag's webpod-build"
+        required: true
+      smoke_preview:
+        description: "smoke.sh's preview: relay (the SDK's default preview origin, deployed) or app (none needed)"
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    # ubuntu-24.04: QEMU 8.2 for the boot snapshots (webpod-build snapshot).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 240
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        name: Version
+        run: |
+          if [ "${{ github.event_name }}" = push ]; then tag="${GITHUB_REF_NAME}"; else tag="v${{ inputs.version }}"; fi
+          version="${tag#v}"
+          echo "$version" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$' || { echo "bad version $version"; exit 1; }
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          case "$version" in *-*) echo "prerelease=true" >> "$GITHUB_OUTPUT" ;; *) echo "prerelease=false" >> "$GITHUB_OUTPUT" ;; esac
+      - uses: actions/checkout@v4
+        with:
+          repository: webpodjs/webpod
+          ref: ${{ steps.v.outputs.tag }}
+          path: webpod
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: webpod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build tools
+        run: sudo apt-get update && sudo apt-get install -y erofs-utils qemu-system-x86 zstd
+      - name: webpod's release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "${{ steps.v.outputs.tag }}" --repo webpodjs/webpod -D dist/webpod
+          (cd dist/webpod && sha256sum -c --ignore-missing SHA256SUMS)
+          mkdir -p dist/engine dist/host-exec
+          zstd -q -dc "dist/webpod/webpod-engine-qemu-wasm-${{ steps.v.outputs.version }}.tar.zst" | tar -x -C dist/engine
+          tar -xzf "dist/webpod/webpodjs-host-exec-${{ steps.v.outputs.version }}.tgz" -C dist/host-exec
+      - name: Build the assets
+        env:
+          ENGINE_DIST: ${{ github.workspace }}/dist/engine
+          WEBPOD: ${{ github.workspace }}/webpod
+          WPM: ${{ github.workspace }}/dist/host-exec/package/dist/wpm
+          NODE_VERSION_JSON: ${{ github.workspace }}/dist/host-exec/package/node-version.json
+        run: sh release.sh "${{ steps.v.outputs.version }}" dist/release
+      - name: Quick start against the assets
+        env:
+          SMOKE_PREVIEW: ${{ inputs.smoke_preview }}
+        run: |
+          mkdir -p dist/smoke
+          cp dist/webpod/*.tar.zst dist/webpod/*.tgz dist/release/*.tar.zst dist/smoke/
+          (cd webpod && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
+          [ -n "$SMOKE_PREVIEW" ] || unset SMOKE_PREVIEW
+          webpod/scripts/release/smoke.sh dist/smoke
+      - uses: actions/upload-artifact@v4
+        with:
+          name: webpod-images-${{ steps.v.outputs.version }}
+          path: dist/release/
+      - name: GitHub release
+        if: github.event_name == 'push'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          pre=""
+          [ "${{ steps.v.outputs.prerelease }}" = true ] && pre=--prerelease
+          printf 'The built-in images of [webpod %s](https://github.com/webpodjs/webpod/releases/tag/%s), with their boot snapshots for its engine (%s), and npm'"'"'s tree for host processes.\n' \
+            "${{ steps.v.outputs.tag }}" "${{ steps.v.outputs.tag }}" "$(node -p 'require("./dist/release/images.json").engine.id')" > dist/NOTES.md
+          gh release create "${{ steps.v.outputs.tag }}" dist/release/*.tar.zst dist/release/*.bin dist/release/images.json dist/release/SHA256SUMS \
+            --title "webpod images ${{ steps.v.outputs.tag }}" --notes-file dist/NOTES.md ${pre:+"$pre"}

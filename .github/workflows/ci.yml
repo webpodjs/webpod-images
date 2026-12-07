@@ -1,0 +1,47 @@
+name: CI
+# The images built from their sources (no boot snapshots: those need a release's engine, release.yml), with
+# webpod-build and wpm from webpodjs/webpod's main.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      webpod:
+        description: "webpodjs/webpod ref to build with"
+        default: main
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: webpodjs/webpod
+          ref: ${{ inputs.webpod || 'main' }}
+          path: webpod
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: webpod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: sudo apt-get update && sudo apt-get install -y erofs-utils zstd
+      - name: node and node-fast are host-exec's node
+        run: node check-sources.mjs webpod/packages/host-exec/node-version.json
+      # Node's source for @webpodjs/host-exec's build (node-version.json pins it): wpm, which node and node-fast carry.
+      - uses: actions/cache@v4
+        with:
+          path: ~/.cache/webpod/node-src
+          key: host-exec-node-src-${{ hashFiles('webpod/packages/host-exec/node-version.json') }}
+      - name: wpm (webpod's @webpodjs/host-exec)
+        working-directory: webpod
+        run: npm ci --no-audit --no-fund && npm run build -w @webpodjs/abi -w @webpodjs/host-exec
+      - name: Images
+        run: WEBPOD="$PWD/webpod" sh build.sh
