@@ -38,7 +38,7 @@ unzstd() {
 sum() { sha256sum "$@" 2> /dev/null || shasum -a 256 "$@"; }
 curl -fsSL "$base/SHA256SUMS" -o "$work/SHA256SUMS"
 names=$(sed -n "s/.*  webpod-image-\(.*\)-$version\.tar\.zst\$/\1/p" "$work/SHA256SUMS" | sort -u)
-if [ -n "$only" ]; then names=$(for n in $names; do case " $only " in *" $n "*) echo "$n" ;; esac; done); fi
+if [ -n "$only" ]; then names=$(for n in $names; do case " $only " in (*" $n "*) echo "$n" ;; esac; done); fi
 [ -n "$names" ] || { echo "files.sh: $base/SHA256SUMS lists no webpod-image-<name>-$version.tar.zst" >&2; exit 1; }
 : > "$work/assets"
 for name in $names; do
