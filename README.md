@@ -45,6 +45,12 @@ fills is kept: node's first start after a resume then takes 6 s instead of 11 (C
 about 50 MB through the root disk otherwise), for 17 MB more snapshot RAM to download (26 MB
 packed instead of 9) and about 2.5 s more until the pod is ready.
 
+`<name>/boot-variants` lists guest RAMs (MiB, one per line) of more boot snapshots of the image, each in
+`<name>/boot-<ram>m/` and otherwise made as `boot/` (the same data disk, devices, warmup): `node` and `node-fast`
+have `384`, for phones and tablets, where the guest's 1 GiB is most of what a page may use; the SDK takes the
+least one there when the app passes them all (`bootSnapshot: [".../boot/", ".../boot-384m/"]`; the Vite plugin's
+`bootPod` does). Each is a snapshot of its own, bound like `boot/`, about 25–30 MB more per image.
+
 In `node`, `node` is a wrapper (`add/usr/local/sbin/node`, first in the image's `PATH`) that starts
 `/usr/local/bin/node` with V8's tiers set for an emulated CPU: `--no-maglev --no-sparkplug
 --invocation-count-for-turbofan=30000 --invocation-count-for-osr=8000`, so that the guest's JIT
@@ -108,9 +114,9 @@ first. `release.sh <version> [OUT]` builds the assets:
 
 | Asset | What |
 |---|---|
-| `webpod-image-<name>-<version>.tar.zst` | the image with its boot snapshot (`boot/`; the raw RAM and data images left out, pods read their `.wpz`) |
+| `webpod-image-<name>-<version>.tar.zst` | the image with its boot snapshot (`boot/`, and its variants `boot-<ram>m/`; the raw RAM and data images left out, pods read their `.wpz`) |
 | `webpod-npm-tree-<version>.bin` | npm's read-only tree for host processes (`hostExec.tree`): the node image's npm, corepack, wpm and yarn 1 |
-| `images.json` | the index: the engine build, each image's source, size and boot snapshot binding (fails if one is bound to another engine) |
+| `images.json` | the index: the engine build, each image's source, size and boot snapshot binding, its variants' (`bootVariants`) too (fails if one is bound to another engine, or a variant to another image) |
 | `SHA256SUMS` | |
 
 `.github/workflows/release.yml` runs on the tag `vX.Y.Z` (pushed after webpod's release `vX.Y.Z` is out): it checks
