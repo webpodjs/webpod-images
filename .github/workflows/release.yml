@@ -90,5 +90,5 @@ jobs:
           [ "${{ steps.v.outputs.prerelease }}" = true ] && pre=--prerelease
           printf 'The built-in images of [webpod %s](https://github.com/webpodjs/webpod/releases/tag/%s), with their boot snapshots for its engine (%s), and npm'"'"'s tree for host processes.\n' \
             "${{ steps.v.outputs.tag }}" "${{ steps.v.outputs.tag }}" "$(node -p 'require("./dist/release/images.json").engine.id')" > dist/NOTES.md
-          gh release create "${{ steps.v.outputs.tag }}" dist/release/*.tar.zst dist/release/*.bin dist/release/images.json dist/release/SHA256SUMS \
+          gh release create "${{ steps.v.outputs.tag }}" dist/release/*.tar.zst dist/release/webpod-image-*--* dist/release/*.bin dist/release/images.json dist/release/SHA256SUMS \
             --title "webpod images ${{ steps.v.outputs.tag }}" --notes-file dist/NOTES.md ${pre:+"$pre"}
