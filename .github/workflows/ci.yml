@@ -35,6 +35,8 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y erofs-utils zstd
       - name: node and node-fast are host-exec's node
         run: node check-sources.mjs webpod/packages/host-exec/node-version.json
+      - name: release scripts
+        run: sh -n release.sh && sh -n files.sh && sh -n lib.sh && sh test/lib.test.sh
       # Node's source for @webpodjs/host-exec's build (node-version.json pins it): wpm, which node and node-fast carry.
       - uses: actions/cache@v4
         with:
