@@ -44,7 +44,10 @@ for (const a of assets.filter((a) => a.startsWith("webpod-image-"))) {
     rootSize: image.rootSize,
     bootSnapshot: boot ? entry(boot) : null,
     ...(variants.length ? { bootVariants: variants.map((v) => ({ path: v.path, ...entry(v.boot) })) } : {}),
+    // What its PATH directories hold (webpod-build 0.4.2 on): hostExec.guestPath, a tool's route before the guest is up.
+    ...(image.guestPath ? { guestPath: image.guestPath } : {}),
   };
+  if (!image.guestPath) console.error(`${name}: no guestPath in its build.json (webpod-build before 0.4.2): a pod routes a tool's command spawned before the guest is up to the guest`);
   for (const [what, b] of [["boot snapshot", boot], ...variants.map((v) => [`boot snapshot ${v.path}`, v.boot])]) {
     if (b && b.binding.engine !== engineId) problems.push(`${name}: ${what} bound to ${b.binding.engine}, engine is ${engineId}`);
     if (b && boot && b !== boot && b.binding.image !== boot.binding.image) problems.push(`${name}: ${what} of another image than boot/'s`);
