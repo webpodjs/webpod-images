@@ -115,6 +115,7 @@ first. `release.sh <version> [OUT]` builds the assets:
 | Asset | What |
 |---|---|
 | `webpod-image-<name>-<version>.tar.zst` | the image with its boot snapshot (`boot/`, and its variants `boot-<ram>m/`; the raw RAM and data images left out, pods read their `.wpz`) |
+| `webpod-image-<name>-<version>--<path>` | each file of the image as an asset of its own, its path's slashes as `--` (`lib.sh`): webpodexec.top serves the versions it keeps out of R2 from them (webpodjs/webpod-exec's README, "Images in R2") |
 | `webpod-npm-tree-<version>.bin` | npm's read-only tree for host processes (`hostExec.tree`): the node image's npm, corepack, wpm and yarn 1 |
 | `images.json` | the index: the engine build, each image's source, size and boot snapshot binding, its variants' (`bootVariants`) too (fails if one is bound to another engine, or a variant to another image) |
 | `SHA256SUMS` | |
@@ -135,6 +136,8 @@ ENGINE_DIST=/tmp/engine WEBPOD=../webpod WPM=/tmp/host-exec/package/dist/wpm sh 
 ```
 
 (`WEBPOD` checked out at `v0.4.0`; needs Rust, node 22, erofs-utils >= 1.7, qemu-system-x86_64 8.2, zstd.)
+
+A release made before the file assets (up to 0.3.4; up to 0.3.2 webpodjs/webpod's) gets them with `files.sh <version> [--upload]`: it downloads the release's `SHA256SUMS` and image packages, checks them, writes the files into `dist/files/<version>` with a `SHA256SUMS` that keeps the release's lines as they are and adds the new assets' after them, and uploads both with `gh release upload` (`--upload`, with a token that can write the release; else it prints the commands). `--repo` names another release's repository, `--only <name>` some of the images.
 
 `node/source` and `node-fast/source` name the node of `@webpodjs/host-exec`'s Node lib: `check-sources.mjs` fails
 when they are not the image its `node-version.json` pins. Bump them together, with webpod's
