@@ -100,7 +100,9 @@ opaque directories, hard links), adds the webpod conventions and makes the EROFS
 
 Output per image: `root.erofs` (whole 4 KiB blocks), `root.erofs.wpim` (chunk manifest for lazy
 loading, see `docs/storage.md`), `root.erofs.wpz` (the same chunks deflate-compressed for
-transport, about a third of the size), `image.json`, `build.json` (digest, sizes, tool versions).
+transport, about a third of the size), `image.json`, `build.json` (digest, sizes, tool versions; with webpod-build
+0.4.2 on, `guestPath`: each directory of the image's `PATH` and the names in it, about 3 KB for node, which the SDK
+routes a tool's command with before the guest is up: webpod's docs/host-exec.md, "Before the guest is up").
 Builds are reproducible: `SOURCE_DATE_EPOCH` defaults to the image's `created` time and the
 filesystem UUID derives from the config digest. Host `root.erofs`, `root.erofs.wpim` and
 `root.erofs.wpz` together on any static server with Range support and CORS (the FS Worker reads
@@ -117,7 +119,7 @@ first. `release.sh <version> [OUT]` builds the assets:
 | `webpod-image-<name>-<version>.tar.zst` | the image with its boot snapshot (`boot/`, and its variants `boot-<ram>m/`; the raw RAM and data images left out, pods read their `.wpz`) |
 | `webpod-image-<name>-<version>--<path>` | each file of the image as an asset of its own, its path's slashes as `--` (`lib.sh`): webpodexec.top serves the versions it keeps out of R2 from them (webpodjs/webpod-exec's README, "Images in R2") |
 | `webpod-npm-tree-<version>.bin` | npm's read-only tree for host processes (`hostExec.tree`): the node image's npm, corepack, wpm and yarn 1 |
-| `images.json` | the index: the engine build, each image's source, size and boot snapshot binding, its variants' (`bootVariants`) too (fails if one is bound to another engine, or a variant to another image) |
+| `images.json` | the index: the engine build, each image's source, size and boot snapshot binding, its variants' (`bootVariants`) too (fails if one is bound to another engine, or a variant to another image), and its `guestPath` (build.json's: `hostExec.guestPath` for an app that boots it without the Vite plugin; a release built with webpod-build before 0.4.2 has none, and says so) |
 | `SHA256SUMS` | |
 
 `.github/workflows/release.yml` runs on the tag `vX.Y.Z` (pushed after webpod's release `vX.Y.Z` is out): it checks
