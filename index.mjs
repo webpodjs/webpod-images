@@ -29,8 +29,26 @@ for (const a of assets.filter((a) => a.startsWith("webpod-image-"))) {
   } catch {
     // no boot snapshot
   }
-  images[name] = { asset: a, source: image.source, rootSize: image.rootSize, bootSnapshot: boot ? { memory: boot.boot.memory, engine: boot.binding.engine, image: boot.binding.image } : null };
-  if (boot && boot.binding.engine !== engineId) problems.push(`${name}: boot snapshot bound to ${boot.binding.engine}, engine is ${engineId}`);
+  // Its variants of other guest RAMs (boot-<ram>m/): the same image and engine, another memory.
+  const variants = execFileSync("sh", ["-c", 'zstd -q -dc "$0" | tar -t', join(dir, a)], { maxBuffer: 1 << 26 })
+    .toString()
+    .split("\n")
+    .map((f) => /^\.\/(boot-[^/]+)\/boot\.json$/.exec(f)?.[1])
+    .filter(Boolean)
+    .sort()
+    .map((path) => ({ path: `${path}/`, boot: JSON.parse(member(a, `./${path}/boot.json`)) }));
+  const entry = (b) => ({ memory: b.boot.memory, engine: b.binding.engine, image: b.binding.image });
+  images[name] = {
+    asset: a,
+    source: image.source,
+    rootSize: image.rootSize,
+    bootSnapshot: boot ? entry(boot) : null,
+    ...(variants.length ? { bootVariants: variants.map((v) => ({ path: v.path, ...entry(v.boot) })) } : {}),
+  };
+  for (const [what, b] of [["boot snapshot", boot], ...variants.map((v) => [`boot snapshot ${v.path}`, v.boot])]) {
+    if (b && b.binding.engine !== engineId) problems.push(`${name}: ${what} bound to ${b.binding.engine}, engine is ${engineId}`);
+    if (b && boot && b !== boot && b.binding.image !== boot.binding.image) problems.push(`${name}: ${what} of another image than boot/'s`);
+  }
 }
 // npm's tree for host processes (host-exec's test/npm-tree.mjs format): its npm version.
 const treeAsset = assets.find((a) => a === `webpod-npm-tree-${version}.bin`);

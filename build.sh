@@ -12,7 +12,9 @@
 # Needs mkfs.erofs (erofs-utils >= 1.7) and network access to Docker Hub (blobs are cached).
 # ENGINE=<engine dist>: also a boot snapshot of each, in <name>/boot/ (webpod-build snapshot; needs
 # qemu-system-x86_64 8.2 and node), after <name>/warmup when there is one. It is tied to that
-# engine build: make it again with each.
+# engine build: make it again with each. <name>/boot-variants: guest RAMs (MiB, one per line) of more
+# boot snapshots, in <name>/boot-<ram>m/, the same machine otherwise (the SDK takes the least one on a
+# phone or tablet).
 # webpod-build (crates/webpod-build) is built from a webpodjs/webpod checkout: WEBPOD (default ../webpod; the
 # release's tag for a release, release.sh); WEBPOD_BUILD: a webpod-build binary instead.
 set -eu
@@ -59,19 +61,35 @@ for name in $names; do
   rm -f "$log"
   if [ -n "${ENGINE:-}" ]; then
     # <name>/warmup: a command run before the snapshot, whose page cache it keeps.
-    set -- snapshot "$out/$name" --engine "$ENGINE"
-    [ -f "$name/warmup" ] && set -- "$@" --warmup "$(grep -v '^#' "$name/warmup" | head -n 1)"
-    "$build" "$@" > "$log" 2>&1 || { cat "$log"; exit 1; }
-    rm -f "$log"
+    warmup=""
+    [ -f "$name/warmup" ] && warmup=$(grep -v '^#' "$name/warmup" | head -n 1)
+    snapshot() { # snapshot [--ram MIB]: <name>/boot/
+      set -- snapshot "$out/$name" --engine "$ENGINE" "$@"
+      [ -n "$warmup" ] && set -- "$@" --warmup "$warmup"
+      "$build" "$@" > "$log" 2>&1 || { cat "$log"; exit 1; }
+      rm -f "$log"
+    }
+    # The variants first (webpod-build snapshot writes boot/), each moved to boot-<ram>m/, then boot/ itself.
+    if [ -f "$name/boot-variants" ]; then
+      for ram in $(grep -v '^#' "$name/boot-variants"); do
+        echo "   boot snapshot of ${ram} MiB"
+        snapshot --ram "$ram"
+        rm -rf "$out/$name/boot-${ram}m"
+        mv "$out/$name/boot" "$out/$name/boot-${ram}m"
+      done
+    fi
+    snapshot
   fi
   python3 - "$out/$name/build.json" <<'EOF' 2>/dev/null || cat "$out/$name/build.json"
 import json, sys
 b = json.load(open(sys.argv[1]))
 print(f"   {b['rootSize'] / 2**20:.1f} MiB, {b['entries']} entries, {b['layers']} layers, {b['mkfs']}")
 EOF
-  [ -f "$out/$name/boot/boot.json" ] && python3 - "$out/$name/boot/boot.json" <<'EOF' 2>/dev/null || true
+  for b in "$out/$name"/boot/boot.json "$out/$name"/boot-*/boot.json; do
+    [ -f "$b" ] && python3 - "$b" <<'EOF' 2>/dev/null || true
 import json, sys
 b = json.load(open(sys.argv[1]))
-print(f"   boot snapshot: agent ready in {b['timing']['agentReadyMs'] / 1000:.1f} s, RAM {b['ram']['packedBytes'] / 1e6:.1f} MB packed")
+print(f"   boot snapshot ({b['boot']['memory']}): agent ready in {b['timing']['agentReadyMs'] / 1000:.1f} s, RAM {b['ram']['packedBytes'] / 1e6:.1f} MB packed")
 EOF
+  done
 done

@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds a release's assets into OUT (default dist/release/<version>), for webpod <version>, whose engine the boot
 # snapshots are bound to (webpod's docs/design/snapshot.md §2):
-#   webpod-image-<name>-<version>.tar.zst   the images with their boot snapshots (boot/)
+#   webpod-image-<name>-<version>.tar.zst   the images with their boot snapshots (boot/, and boot-<ram>m/ variants)
 #   webpod-image-<name>-<version>--<path>   each file of an image, its path's slashes as -- (lib.sh): what webpodexec.top
 #                                           serves the versions it keeps out of R2 from
 #   webpod-npm-tree-<version>.bin           npm's read-only tree for host processes (hostExec.tree): the node image's
@@ -42,7 +42,7 @@ for name in $images; do
   dir="$work/$name"
   # The raw RAM and data images of a boot snapshot are sparse and large; the FS Worker reads the
   # packed .wpz (as the Vite plugin's build output does).
-  for f in "$dir"/boot/ram.img "$dir"/boot/data.img; do [ -f "$f.wpz" ] && rm -f "$f"; done
+  for f in "$dir"/boot/ram.img "$dir"/boot/data.img "$dir"/boot-*/ram.img "$dir"/boot-*/data.img; do [ -f "$f" ] && [ -f "$f.wpz" ] && rm -f "$f"; done
   pack "$dir" "$out/webpod-image-$name-$version.tar.zst"
   image_assets "$dir" "$name" "$version" "$out" > /dev/null
 done
