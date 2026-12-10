@@ -128,8 +128,8 @@ They follow webpod's lines (webpod's `docs/contributing/release.md`, "Branches")
 | `main` | webpod's next minor release (0.5 now) | `develop` | `vX.Y.Z` of that line, from `main` |
 | `release/X.Y` | an older line, once `main` has moved on (`release/0.4`, cut at `v0.4.4`) | `release/X.Y` | the line's patch releases, `vX.Y.Z` from `release/X.Y` |
 
-CI's `workflow_dispatch` takes another webpod ref (`webpod`), and with `snapshots` builds every image's boot
-snapshots too, for the engine of webpod's last successful Engine run on that branch (its `webpod-engine-qemu-wasm`
+CI's `workflow_dispatch` takes another webpod ref (`webpod`), and with `snapshots` (or on a pull request labeled
+`snapshots`) builds every image's boot snapshots too, for the engine of webpod's last successful Engine run on that branch (its `webpod-engine-qemu-wasm`
 artifact; the `boot.json`s are this run's artifact `boot-json`): a check of a webpod change before its release. A
 change for both lines goes into `main` first and is cherry-picked onto `release/X.Y`. A tag's `release.yml` checks out webpod's tag of the same version.
 

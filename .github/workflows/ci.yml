@@ -2,11 +2,13 @@ name: CI
 # The images built from their sources (no boot snapshots: those need a release's engine, release.yml), with
 # webpod-build and wpm from webpodjs/webpod's develop: main holds the images of webpod's next minor release, a branch
 # release/X.Y those of an older line, built with webpod's release/X.Y (README, "Branches"). workflow_dispatch's
-# snapshots: with their boot snapshots too, for the engine webpod's Engine workflow built last on that branch.
+# snapshots, or a pull request's label snapshots: with their boot snapshots too, for the engine webpod's Engine workflow
+# built last on that branch.
 on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
   workflow_dispatch:
     inputs:
       webpod:
@@ -25,6 +27,8 @@ jobs:
   build:
     runs-on: ubuntu-24.04
     timeout-minutes: 180
+    env:
+      SNAPSHOTS: ${{ inputs.snapshots || contains(github.event.pull_request.labels.*.name, 'snapshots') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
@@ -55,21 +59,21 @@ jobs:
       # (snapshots: QEMU 8.2 and userfaultfd for webpod-build snapshot, as release.yml; the engine is the artifact of
       # webpod's last successful Engine run on the branch)
       - name: The engine, for the boot snapshots
-        if: inputs.snapshots
+        if: env.SNAPSHOTS == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sudo apt-get install -y qemu-system-x86
           sudo sysctl -w vm.unprivileged_userfaultfd=1
-          id=$(gh run list --repo webpodjs/webpod --workflow engine.yml --branch "${{ inputs.webpod }}" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
-          [ -n "$id" ] || { echo "no successful Engine run of webpodjs/webpod on ${{ inputs.webpod }}"; exit 1; }
+          id=$(gh run list --repo webpodjs/webpod --workflow engine.yml --branch "${{ inputs.webpod || 'develop' }}" --status success --limit 1 --json databaseId --jq '.[0].databaseId')
+          [ -n "$id" ] || { echo "no successful Engine run of webpodjs/webpod on ${{ inputs.webpod || 'develop' }}"; exit 1; }
           gh run download "$id" --repo webpodjs/webpod --name webpod-engine-qemu-wasm --dir dist/engine
           echo "ENGINE=$PWD/dist/engine" >> "$GITHUB_ENV"
           node -e 'const m = require("./dist/engine/engine-manifest.json"); console.log("engine of run", process.argv[1], m.build, m.features)' "$id"
       - name: Images
         run: WEBPOD="$PWD/webpod" sh build.sh
       - name: The boot snapshots' boot.json
-        if: inputs.snapshots
+        if: env.SNAPSHOTS == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: boot-json
