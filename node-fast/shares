@@ -3,3 +3,6 @@
 # not, so the boot snapshot's device layout matches both ways.
 webpod-home
 webpod-tmp
+# Host processes' read-only trees (hostExec.tree but npm's, addTree's), for the guest: the SDK mounts it once it
+# has a tree there (webpod 0.5 on: an older SDK's FS Worker does not know it).
+webpod-trees

@@ -85,6 +85,13 @@ With it, `/root` is the share: the image's own `/root` is empty in `node:22-alpi
 `/root` without `hostExec` stays on its data disk, hidden while the share is mounted. The guest's `/tmp` is then
 the share too (in memory, 512 MiB at most), slower than tmpfs for programs that make many temporary files.
 
+It declares `webpod-trees` too (webpod 0.5 on; webpod's docs/design/agent-protocol.md "Read-only trees in the guest"):
+the read-only trees host processes see at `/` (`hostExec.tree` but npm's, `pod.hostExec.addTree`'s: an IDE's server
+package), which the FS Worker serves to the guest and the SDK binds at their roots once it has a tree there, so that a
+process that falls back to the guest finds the same files. Its device is attached whatever the pod does, as the host
+shares', and nothing mounts it until a tree comes. An SDK before 0.5 does not know the share: its FS Worker refuses
+the image's `init` ("unknown share").
+
 The binary stays at `/usr/local/bin/node` rather than moving to `/usr/libexec/webpod/node` because an
 `add/` tree can only add paths, and in `node` too it is `PATH`'s second `node` behind the wrapper: a
 script that names `/usr/local/bin/node` itself runs the guest's node in both images.
