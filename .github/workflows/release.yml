@@ -69,9 +69,9 @@ jobs:
           SMOKE_PREVIEW: ${{ inputs.smoke_preview }}
         run: |
           mkdir -p dist/smoke
-          # The quick start test is webpod main's (scripts/release/smoke*), not the tag's: a fix of the test needs no
-          # new webpod release. The assets tested are the tag's.
-          git -C webpod fetch -q --depth 1 origin main
+          # The quick start test is webpod release/0.4's (scripts/release/smoke*), this line's, not the tag's: a fix of
+          # the test needs no new webpod release. The assets tested are the tag's.
+          git -C webpod fetch -q --depth 1 origin release/0.4
           git -C webpod checkout FETCH_HEAD -- scripts/release/smoke.sh scripts/release/smoke
           cp dist/webpod/*.tar.zst dist/webpod/*.tgz dist/release/*.tar.zst dist/smoke/
           (cd webpod && npm ci --no-audit --no-fund && npx playwright install --with-deps chromium)
