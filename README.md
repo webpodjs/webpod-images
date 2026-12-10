@@ -37,13 +37,17 @@ webpod-build (`crates/webpod-build`) is built from a webpodjs/webpod checkout, `
 `WEBPOD_BUILD` names a binary. Needs Rust, `mkfs.erofs` (erofs-utils >= 1.7) and network access to Docker Hub.
 
 With `ENGINE`, each image also gets a boot snapshot for that engine build (`webpod-build snapshot`,
-`docs/design/snapshot.md` section 4; needs `qemu-system-x86_64` 8.2 and node): a new pod of the
-image resumes it instead of booting Linux (`@webpodjs/vite-plugin` serves it with the image). It
-matches only that engine build and bootPod's default machine: make it again with each engine.
-`<name>/warmup` (node: `node -e 0`) is run in the guest before the snapshot, and the page cache it
-fills is kept: node's first start after a resume then takes 6 s instead of 11 (Chromium, it reads
-about 50 MB through the root disk otherwise), for 17 MB more snapshot RAM to download (26 MB
-packed instead of 9) and about 2.5 s more until the pod is ready.
+`docs/design/snapshot.md` section 4; needs `qemu-system-x86_64` 8.2 and node): a pod of the image
+resumes it instead of booting Linux (`@webpodjs/vite-plugin` serves it with the image). From 0.5 it
+is taken while the engine's initramfs holds, before the pod's data disk: a pod's first boot takes
+the snapshot's data disk, its later ones keep their own, which must have the snapshot's size
+(bootPod's 2 GiB, `webpod-build snapshot`'s `--data`), once the snapshot is in the pod's storage.
+It matches only that engine build and bootPod's default machine: make it again with each engine.
+`<name>/warmup` (node: `node -e 0`) is run in the image before the snapshot (by the initramfs, in a
+throwaway overlay of its root disk: no network, no `/workspace`), and the page cache it fills is
+kept: node's first start after a resume then takes 6 s instead of 11 (Chromium, it reads about
+50 MB through the root disk otherwise), for 17 MB more snapshot RAM to download (26 MB packed
+instead of 9) and about 2.5 s more until the pod is ready.
 
 `<name>/boot-variants` lists guest RAMs (MiB, one per line) of more boot snapshots of the image, each in
 `<name>/boot-<ram>m/` and otherwise made as `boot/` (the same data disk, devices, warmup): `node` and `node-fast`
@@ -124,8 +128,10 @@ They follow webpod's lines (webpod's `docs/contributing/release.md`, "Branches")
 | `main` | webpod's next minor release (0.5 now) | `develop` | `vX.Y.Z` of that line, from `main` |
 | `release/X.Y` | an older line, once `main` has moved on (`release/0.4`, cut at `v0.4.4`) | `release/X.Y` | the line's patch releases, `vX.Y.Z` from `release/X.Y` |
 
-CI's `workflow_dispatch` takes another webpod ref (`webpod`). A change for both lines goes into `main` first and is
-cherry-picked onto `release/X.Y`. A tag's `release.yml` checks out webpod's tag of the same version.
+CI's `workflow_dispatch` takes another webpod ref (`webpod`), and with `snapshots` (or on a pull request labeled
+`snapshots`) builds every image's boot snapshots too, for the engine of webpod's last successful Engine run on that branch (its `webpod-engine-qemu-wasm`
+artifact; the `boot.json`s are this run's artifact `boot-json`): a check of a webpod change before its release. A
+change for both lines goes into `main` first and is cherry-picked onto `release/X.Y`. A tag's `release.yml` checks out webpod's tag of the same version.
 
 ## Releases
 
