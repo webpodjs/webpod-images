@@ -48,6 +48,10 @@ jobs:
           node-version: 22
       - name: Build tools
         run: sudo apt-get update && sudo apt-get install -y erofs-utils qemu-system-x86 zstd
+      - name: userfaultfd for the boot snapshots' RAM order
+        # webpod-build snapshot's check resumes with the RAM under userfaultfd, to pack the chunks a resume touches
+        # first. Without it (the default here is 0), the pack is in chunk order, with a warning.
+        run: sudo sysctl -w vm.unprivileged_userfaultfd=1
       - name: webpod's release
         env:
           GH_TOKEN: ${{ github.token }}
