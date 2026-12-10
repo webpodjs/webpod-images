@@ -115,6 +115,18 @@ filesystem UUID derives from the config digest. Host `root.erofs`, `root.erofs.w
 `root.erofs.wpz` together on any static server with Range support and CORS (the FS Worker reads
 the `.wpz` when it is there).
 
+## Branches
+
+They follow webpod's lines (webpod's `docs/contributing/release.md`, "Branches"):
+
+| Branch | Images of | CI builds with webpod's | Tags |
+|---|---|---|---|
+| `main` | webpod's next minor release (0.5 now) | `develop` | `vX.Y.Z` of that line, from `main` |
+| `release/X.Y` | an older line, once `main` has moved on (`release/0.4`, cut at `v0.4.4`) | `release/X.Y` | the line's patch releases, `vX.Y.Z` from `release/X.Y` |
+
+CI's `workflow_dispatch` takes another webpod ref (`webpod`). A change for both lines goes into `main` first and is
+cherry-picked onto `release/X.Y`. A tag's `release.yml` checks out webpod's tag of the same version.
+
 ## Releases
 
 The images of webpod `vX.Y.Z` are this repository's release `vX.Y.Z`, built for webpodjs/webpod's release
