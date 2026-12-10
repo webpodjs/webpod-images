@@ -89,7 +89,10 @@ EOF
     [ -f "$b" ] && python3 - "$b" <<'EOF' 2>/dev/null || true
 import json, sys
 b = json.load(open(sys.argv[1]))
-print(f"   boot snapshot ({b['boot']['memory']}): agent ready in {b['timing']['agentReadyMs'] / 1000:.1f} s, RAM {b['ram']['packedBytes'] / 1e6:.1f} MB packed")
+t, hot = b['timing'], b['ram'].get('hot') or {}
+# (pre-root: taken at the initramfs' hold, webpod 0.5 on; else with the agent up)
+at = f"held in {t['holdMs'] / 1000:.1f} s" if 'holdMs' in t else f"agent ready in {t['agentReadyMs'] / 1000:.1f} s"
+print(f"   boot snapshot ({b['boot']['memory']}, {b.get('point', 'agent up')}): {at}, RAM {b['ram']['packedBytes'] / 1e6:.1f} MB packed, {hot.get('chunks', 0)} chunks first ({hot.get('packedBytes', 0) / 1e6:.1f} MB), data disk {b['data']['size'] >> 20} MiB")
 EOF
   done
 done
