@@ -1,15 +1,16 @@
 name: CI
 # The images built from their sources (no boot snapshots: those need a release's engine, release.yml), with
-# webpod-build and wpm from webpodjs/webpod's main.
+# webpod-build and wpm from webpodjs/webpod's release/0.4: this branch holds the 0.4.x line's images, main those of
+# webpod's next minor release, built with its develop (README, "Branches").
 on:
   push:
-    branches: [main]
+    branches: [release/0.4]
   pull_request:
   workflow_dispatch:
     inputs:
       webpod:
         description: "webpodjs/webpod ref to build with"
-        default: main
+        default: release/0.4
 
 permissions:
   contents: read
@@ -23,7 +24,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: webpodjs/webpod
-          ref: ${{ inputs.webpod || 'main' }}
+          ref: ${{ inputs.webpod || 'release/0.4' }}
           path: webpod
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
