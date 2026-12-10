@@ -22,6 +22,8 @@ on:
 permissions:
   contents: read
   actions: read
+  # (the boot snapshots' summary on a pull request labeled snapshots)
+  pull-requests: write
 
 jobs:
   build:
@@ -79,3 +81,13 @@ jobs:
           name: boot-json
           path: dist/images/*/boot*/boot.json
           if-no-files-found: error
+      - name: The boot snapshots' summary
+        if: env.SNAPSHOTS == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node test/boot-summary.mjs > boot-summary.md
+          cat boot-summary.md >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file boot-summary.md
+          fi
