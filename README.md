@@ -96,6 +96,12 @@ process that falls back to the guest finds the same files. Its device is attache
 shares', and nothing mounts it until a tree comes. An SDK before 0.5 does not know the share: its FS Worker refuses
 the image's `init` ("unknown share").
 
+And `webpod-tools` (webpod 0.6 on; webpod's docs/design/tool-store.md): the origin's store of wpm's tool packages,
+which the FS Worker keeps once for every pod (OPFS `webpod-tools/`) and the SDK mounts at `/run/webpod/tools` in the
+guest and in host processes with `hostExec`; wpm links a pod's `$HOME/.webpod/pkgs/<name>@<version>` there. Its
+device is attached either way, as the host shares'. An SDK before 0.6 does not know the share: its FS Worker refuses
+the image's `init` ("unknown share").
+
 The binary stays at `/usr/local/bin/node` rather than moving to `/usr/libexec/webpod/node` because an
 `add/` tree can only add paths, and in `node` too it is `PATH`'s second `node` behind the wrapper: a
 script that names `/usr/local/bin/node` itself runs the guest's node in both images.

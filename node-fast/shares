@@ -6,3 +6,6 @@ webpod-tmp
 # Host processes' read-only trees (hostExec.tree but npm's, addTree's), for the guest: the SDK mounts it once it
 # has a tree there (webpod 0.5 on: an older SDK's FS Worker does not know it).
 webpod-trees
+# The origin's store of wpm's tool packages, once for every pod: the SDK mounts it at /run/webpod/tools with hostExec
+# on (webpod 0.6 on: an older SDK's FS Worker does not know it).
+webpod-tools
