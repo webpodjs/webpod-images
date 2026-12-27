@@ -7,14 +7,14 @@ are webpod's.
 | Name | Source | Contents |
 |---|---|---|
 | `base` | `alpine:3.24` | busybox, apk, musl (the Alpine of `node` and `python`) |
-| `node` | `node:22-alpine` | Node.js 22 LTS, npm, npx, yarn 1, `pnpm`/`pnpx` via corepack (downloaded on first use) |
-| `node-fast` | `node:22-alpine` | `node` with host mode (experimental): node runs in the page when the pod has `hostExec` |
+| `node` | `node:24-alpine3.24` | Node.js 24 LTS, npm, npx, yarn 1, `pnpm`/`pnpx` via corepack (downloaded on first use) |
+| `node-fast` | `node:24-alpine3.24` | `node` with host mode (experimental): node runs in the page when the pod has `hostExec` |
 | `python` | `python:3.12-alpine` | Python 3.12, pip, venv |
 
 Each `<name>/source` pins an OCI image by digest; an optional `<name>/add/` tree is layered on
 top (root-owned), e.g. the `pnpm`/`pnpx` corepack shims in `node` and `node-fast`, and their `yarn` and
 `yarnpkg`: links to yarn 1's `bin/yarn.js` (`/opt/yarn-v1.22.22`), as npm and corepack link a package manager's
-bin, where node:22-alpine links `yarn` to yarn's sh launcher, five forks in the guest before its node starts (the link names the image's `YARN_VERSION`: a new digest may need another, and `release.sh`
+bin, where the node image links `yarn` to yarn's sh launcher, five forks in the guest before its node starts (the link names the image's `YARN_VERSION`: a new digest may need another, and `release.sh`
 fails when it leads nowhere), and `/usr/local/etc/yarnrc`: yarn 1's own settings, no check of its latest version
 on a terminal (it threw, yarnpkg.com sending no CORS headers; not `YARN_DISABLE_SELF_UPDATE_CHECK` in `env`,
 which yarn 2 and later, a project's `yarnPath`, fail on). Optional files
@@ -85,7 +85,7 @@ build.json `shares`): host processes' `$HOME` and `/tmp`, 9P shares of the FS Wo
 and `/tmp` in the guest and in host processes when the pod has `hostExec` (packages/fs-worker/README.md "Host
 shares"). Their devices are attached either way, so the boot snapshot (made with them in its device table) resumes
 with `hostExec` on and off; without `hostExec` the guest's `/root` (data disk) and `/tmp` (tmpfs) are as in `node`.
-With it, `/root` is the share: the image's own `/root` is empty in `node:22-alpine`, and what a pod wrote to its
+With it, `/root` is the share: the image's own `/root` is empty in `node:24-alpine3.24`, and what a pod wrote to its
 `/root` without `hostExec` stays on its data disk, hidden while the share is mounted. The guest's `/tmp` is then
 the share too (in memory, 512 MiB at most), slower than tmpfs for programs that make many temporary files.
 
