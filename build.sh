@@ -30,13 +30,65 @@ else
   cargo build -q --release -p webpod-build --manifest-path "$webpod/Cargo.toml"
   build=$webpod/target/release/webpod-build
 fi
+# apk_layer NAME REF: $out/.apk-NAME/layer, the Alpine packages of NAME/apk as the image's own apk adds them
+# (its /sbin/apk, run on the host through its own musl, on the image's package database and repositories), what
+# they change in the image: their files, /lib/apk/db and /etc/apk/world, so that apk in the guest knows them.
+# What they add, dependencies too, must be NAME/apk.lock (name=version lines): a build fails when Alpine moved on
+# (bump deliberately: APK_LOCK=update rewrites it). apk runs no scripts here: bash's post-install (add-shell) is
+# done here, a package with other scripts fails. Needs the network (Alpine's mirror) and an x86_64 Linux host.
+apk_layer() {
+  w="$out/.apk-$1"
+  rm -rf "$w"
+  mkdir -p "$w/layer/lib/apk" "$w/layer/etc"
+  "$build" build "$2" -o "$w/image" > "$log" 2>&1 || { cat "$log"; exit 1; }
+  fsck.erofs --extract="$w/root" --preserve-perms --no-preserve-owner "$w/image/root.erofs" > /dev/null
+  r=$w/root
+  cp -R "$r/lib/apk/db" "$w/layer/lib/apk/db"
+  cp -R "$r/etc/apk" "$w/layer/etc/apk"
+  # shellcheck disable=SC2046
+  "$r/lib/ld-musl-x86_64.so.1" --library-path "$r/lib:$r/usr/lib" "$r/sbin/apk" --root "$w/layer" --scripts=no \
+    --cache=no --quiet add $(grep -v '^#' "$1/apk") > "$log" 2>&1 || { cat "$log"; exit 1; }
+  pv() { sed -n 's/^P://p; s/^V://p' "$1" | paste -d= - - | LC_ALL=C sort; }
+  pv "$r/lib/apk/db/installed" > "$w/before"
+  pv "$w/layer/lib/apk/db/installed" | LC_ALL=C comm -13 "$w/before" - > "$w/added"
+  if [ "${APK_LOCK:-}" = update ]; then
+    { echo "# What $1/apk adds to the image, dependencies too (build.sh; APK_LOCK=update sh build.sh $1 rewrites it)."; cat "$w/added"; } > "$1/apk.lock"
+  elif ! grep -v '^#' "$1/apk.lock" 2> /dev/null | cmp -s - "$w/added"; then
+    echo "$1/apk adds other packages than $1/apk.lock (Alpine moved on? APK_LOCK=update sh build.sh $1):" >&2
+    grep -v '^#' "$1/apk.lock" 2> /dev/null | diff - "$w/added" >&2
+    exit 1
+  fi
+  for s in $(tar -tzf "$w/layer/lib/apk/db/scripts.tar.gz"); do
+    p=$(echo "$s" | sed 's/\.[^.]*\.[^.]*$//')
+    case $p in bash-[0-9]*) continue ;; esac
+    if grep -qx "$(echo "$p" | sed 's/-\([^-]*-r[0-9]*\)$/=\1/')" "$w/added"; then
+      echo "$1/apk: $s, a script apk does not run in build.sh" >&2
+      exit 1
+    fi
+  done
+  if [ -f "$w/layer/bin/bash" ]; then
+    { cat "$r/etc/shells"; grep -qx /bin/bash "$r/etc/shells" || echo /bin/bash; } > "$w/layer/etc/shells"
+  fi
+  # what is the image's as it was
+  rm -rf "$w/layer/lib/apk/db/lock" "$w/layer/var/log/apk.log" "$w/layer/etc/apk/keys" "$w/layer/etc/apk/arch" \
+    "$w/layer/etc/apk/repositories" "$w/layer/etc/apk/protected_paths.d"
+  rmdir "$w/layer/var/log" "$w/layer/var" 2> /dev/null || true
+  for f in lib/apk/db/triggers lib/apk/db/installed lib/apk/db/scripts.tar.gz etc/apk/world; do
+    if cmp -s "$r/$f" "$w/layer/$f"; then rm -f "$w/layer/$f"; fi
+  done
+  rm -rf "$w/image" "$w/root"
+}
 for name in $names; do
   [ -f "$name/source" ] || { echo "no image $name ($name/source)" >&2; exit 1; }
   ref=$(grep -v '^#' "$name/source" | head -n 1)
   echo "== $name ($ref)"
   log="$out/$name.log"
   add=""
-  [ -d "$name/add" ] && add="--add $name/add"
+  if [ -f "$name/apk" ]; then
+    apk_layer "$name" "$ref"
+    add="--add $out/.apk-$name/layer"
+  fi
+  [ -d "$name/add" ] && add="$add --add $name/add"
   if [ -f "$name/shares" ]; then
     for s in $(grep -v '^#' "$name/shares"); do add="$add --share $s"; done
   fi
@@ -57,7 +109,7 @@ for name in $names; do
   fi
   # shellcheck disable=SC2086
   "$build" build "$ref" -o "$out/$name" $add "$@" > "$log" 2>&1 || { cat "$log"; exit 1; }
-  rm -rf "$out/.wpm-$name"
+  rm -rf "$out/.wpm-$name" "$out/.apk-$name"
   rm -f "$log"
   if [ -n "${ENGINE:-}" ]; then
     # <name>/warmup: a command run before the snapshot, whose page cache it keeps.
