@@ -49,14 +49,14 @@ done
 # npm's tree for host processes: the node image's npm and corepack, the guest's versions, with
 # their links in /usr/local/bin (corepack enable finds its install directory by them; its pnpm and pnpx shims, which
 # node and node-fast have, so that the host runs them and `corepack enable pnpm` has nothing to write), its
-# wpm, and its yarn 1 (node:22-alpine's /opt/yarn-v<YARN_VERSION>) with the images' yarn and yarnpkg, links to
+# wpm, and its yarn 1 (the node image's /opt/yarn-v<YARN_VERSION>) with the images' yarn and yarnpkg, links to
 # its bin/yarn.js, and their /usr/local/etc/yarnrc (yarn 1's settings: no check of its latest version).
 if [ -f "$work/node/root.erofs" ]; then
   fsck.erofs --extract="$work/node-root" --preserve-perms --no-preserve-owner "$work/node/root.erofs" > /dev/null
   r="$work/node-root/usr/local"
   yarn=$(readlink "$r/bin/yarn" || true)
   case "$yarn" in /opt/yarn-v*/bin/yarn.js) ;; *) yarn= ;; esac
-  [ -n "$yarn" ] && [ -f "$work/node-root$yarn" ] || { echo "the node image's /usr/local/bin/yarn leads to '$(readlink "$r/bin/yarn")', not to a yarn 1 bin/yarn.js it has (<name>/add/usr/local/bin/yarn and yarnpkg: their target names node:22-alpine's YARN_VERSION)" >&2; exit 1; }
+  [ -n "$yarn" ] && [ -f "$work/node-root$yarn" ] || { echo "the node image's /usr/local/bin/yarn leads to '$(readlink "$r/bin/yarn")', not to a yarn 1 bin/yarn.js it has (<name>/add/usr/local/bin/yarn and yarnpkg: their target names the node image's YARN_VERSION)" >&2; exit 1; }
   yarn=${yarn%/bin/yarn.js}
   [ -f "$work/node-root/usr/local/etc/yarnrc" ] || { echo "the node image has no /usr/local/etc/yarnrc (<name>/add/usr/local/etc/yarnrc)" >&2; exit 1; }
   node "$webpod/packages/host-exec/test/npm-tree.mjs" "$r/lib/node_modules/npm" /usr/local/lib/node_modules/npm \
