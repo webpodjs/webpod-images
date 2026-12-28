@@ -7,7 +7,7 @@ are webpod's.
 | Name | Source | Contents |
 |---|---|---|
 | `base` | `alpine:3.24` | busybox, apk, musl (the Alpine of `node` and `python`) |
-| `node` | `node:24-alpine3.24` | Node.js 24 LTS, npm, npx, yarn 1, `pnpm`/`pnpx` via corepack (downloaded on first use) |
+| `node` | `node:24-alpine3.24` | Node.js 24 LTS, npm, npx, yarn 1, `pnpm`/`pnpx` via corepack (downloaded on first use); bash, git, ripgrep |
 | `node-fast` | `node:24-alpine3.24` | `node` with host mode (experimental): node runs in the page when the pod has `hostExec` |
 | `python` | `python:3.12-alpine` | Python 3.12, pip, venv |
 
@@ -24,8 +24,8 @@ beside it: `<name>/env` (`KEY=VALUE` lines over the image's environment, `webpod
 (the image carries wpm at `/usr/local/lib/node_modules/@webpodjs/wpm`: `WPM`, by default webpod's
 `packages/host-exec/dist/wpm`, built first with `npm run build -w @webpodjs/host-exec`; a release takes its host-exec
 package's)
-and `<name>/tools` (tool packages its pods get launchers for, build.json `tools`; `docs/host-exec.md`,
-"Tools (wpm)"). Build with:
+, `<name>/tools` (tool packages its pods get launchers for, build.json `tools`; `docs/host-exec.md`,
+"Tools (wpm)") and `<name>/apk` (Alpine packages added to the image, below). Build with:
 
 ```sh
 sh build.sh # all, into dist/images/<name>/
@@ -35,6 +35,19 @@ ENGINE=/path/to/engine-dist sh build.sh # with boot snapshots (<name>/boot/)
 
 webpod-build (`crates/webpod-build`) is built from a webpodjs/webpod checkout, `WEBPOD` (default `../webpod`), or
 `WEBPOD_BUILD` names a binary. Needs Rust, `mkfs.erofs` (erofs-utils >= 1.7) and network access to Docker Hub.
+
+`<name>/apk` names Alpine packages, one per line, that build.sh adds as the image's own apk would (its `/sbin/apk`,
+run on the build host through the image's musl, on the image's package database and repositories, without scripts:
+bash's `add-shell` is done by build.sh, a package with other scripts fails the build): their files, `/lib/apk/db` and
+`/etc/apk/world` are a layer under `<name>/add/`, so that `apk` in the guest knows them (`apk del`, `apk upgrade`).
+`node` and `node-fast` have bash, git and ripgrep (about 18 MiB of root disk, 8.4 MB more `.wpz`; their boot snapshots
+do not change: nothing reads them before the snapshot): the guest's `/bin/sh` stays busybox ash. What they add,
+dependencies too, is `<name>/apk.lock` (`name=version` lines): a build that resolves anything else fails, as Alpine's
+repositories keep only the latest version of a package. Bump deliberately: `APK_LOCK=update sh build.sh <name>`
+rewrites it. It needs Alpine's mirror and an x86_64 Linux build host. A wpm tool package of the same command (`wpm
+install git`) comes first on `PATH` (`/root/.webpod/bin`), as before; without one, `git` and `rg` are the guest's
+programs now (with `hostExec`, a host process's `git` child runs in the guest, and before the guest is up it waits for
+it: build.json `guestPath` lists them).
 
 With `ENGINE`, each image also gets a boot snapshot for that engine build (`webpod-build snapshot`,
 `docs/design/snapshot.md` section 4; needs `qemu-system-x86_64` 8.2 and node): a pod of the image

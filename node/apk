@@ -1,0 +1,6 @@
+# Alpine packages added to the image (build.sh), from the image's own Alpine repositories: bash for scripts and
+# agents' shell tools that need it (busybox's ash is /bin/sh), git and ripgrep as native programs in the guest.
+# What they add, dependencies too, is apk.lock beside this file.
+bash
+git
+ripgrep
